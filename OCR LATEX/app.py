@@ -23,9 +23,18 @@ st.caption("Upload a picture of an equation and get clean LaTeX code back.")
 # --------------------------------------------------------------------------- #
 with st.sidebar:
     st.header("Settings")
+    backend_options = ["ollama", "openai"]
+    # Start from LATEX_OCR_BACKEND (.env or environment) instead of always "ollama".
+    configured_backend = Config().backend.strip().lower()
+    default_index = (
+        backend_options.index(configured_backend)
+        if configured_backend in backend_options
+        else 0
+    )
     backend = st.radio(
         "Backend",
-        options=["ollama", "openai"],
+        options=backend_options,
+        index=default_index,
         help="`ollama` runs locally and is free. `openai` uses any "
         "OpenAI-compatible vision API (Groq, Together, OpenRouter, OpenAI).",
     )
