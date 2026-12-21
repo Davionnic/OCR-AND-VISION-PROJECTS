@@ -1,0 +1,48 @@
+import importlib.util
+import sys
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
+
+QWEN_DIR = Path(__file__).resolve().parent.parent
+
+
+def _load_inference():
+    fake_cfg = types.SimpleNamespace(MAX_NEW_TOKENS=128, TEXT_SPOTTING_PROMPT="p")
+    fake_ml = types.SimpleNamespace(LoadedModel=object)
+    with mock.patch.dict(sys.modules, {"config": fake_cfg, "model_loader": fake_ml}):
+        spec = importlib.util.spec_from_file_location("qwen_inference", QWEN_DIR / "inference.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+    return mod
+
+
+class QwenInferenceTests(unittest.TestCase):
+    def test_extract_json_array_ignores_trailing_brackets(self):
+        mod = _load_inference()
+        raw = '[{"bbox_2d": [0, 0, 10, 10], "text_content": "Hi"}]\nNote: [x1, y1, x2, y2]'
+        self.assertEqual(
+            mod._extract_json_array(raw),
+            [{"bbox_2d": [0, 0, 10, 10], "text_content": "Hi"}],
+        )
+
+    def test_text_spotting_rejects_bad_bboxes_and_keeps_zero_text(self):
+        mod = _load_inference()
+        payload = (
+            '[{"bbox_2d": "1234", "text_content": "bad"}, '
+            '{"bbox_2d": [0, 0, 10, 20], "text_content": 0}]'
+        )
+        img = Image.new("RGB", (100, 100))
+        fake_inputs = {"image_grid_thw": [mock.Mock(tolist=lambda: [1, 10, 10])]}
+        with mock.patch.object(mod, "_run", return_value=(payload, fake_inputs)):
+            boxes, _ = mod.text_spotting(object(), img)
+        self.assertEqual(len(boxes), 1)
+        self.assertEqual(boxes[0].text, "0")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -9,6 +9,7 @@ rescale them using the actual resized dimensions (derived from
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 
@@ -92,15 +93,17 @@ def _extract_json_array(text: str):
     fenced = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
     candidate = fenced.group(1).strip() if fenced else text
 
-    start = candidate.find("[")
-    end = candidate.rfind("]")
-    if start == -1 or end == -1 or end <= start:
-        return None
-    snippet = candidate[start : end + 1]
-    try:
-        return json.loads(snippet)
-    except json.JSONDecodeError:
-        return None
+    decoder = json.JSONDecoder()
+    pos = candidate.find("[")
+    while pos != -1:
+        try:
+            obj, _ = decoder.raw_decode(candidate[pos:])
+            if isinstance(obj, list):
+                return obj
+        except json.JSONDecodeError:
+            pass
+        pos = candidate.find("[", pos + 1)
+    return None
 
 
 def text_spotting(
@@ -126,13 +129,18 @@ def text_spotting(
     for item in parsed:
         if not isinstance(item, dict):
             continue
-        bbox = item.get("bbox_2d") or item.get("bbox")
-        if not bbox or len(bbox) != 4:
+        bbox = item.get("bbox_2d")
+        if bbox is None:
+            bbox = item.get("bbox")
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
             continue
         try:
-            x1, y1, x2, y2 = (float(v) for v in bbox)
+            coords = [float(v) for v in bbox]
         except (TypeError, ValueError):
             continue
+        if not all(math.isfinite(v) for v in coords):
+            continue
+        x1, y1, x2, y2 = coords
 
         # Rescale from resized space to original pixels and clamp.
         x1, x2 = sorted((x1 * sx, x2 * sx))
@@ -142,9 +150,10 @@ def text_spotting(
         y1 = max(0, min(orig_h, y1))
         y2 = max(0, min(orig_h, y2))
 
-        text_content = str(
-            item.get("text_content") or item.get("text") or ""
-        ).strip()
+        raw_text = item.get("text_content")
+        if raw_text is None:
+            raw_text = item.get("text")
+        text_content = str(raw_text if raw_text is not None else "").strip()
         boxes.append(
             TextBox(bbox=(int(x1), int(y1), int(x2), int(y2)), text=text_content)
         )
