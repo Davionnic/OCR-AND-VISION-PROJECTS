@@ -85,7 +85,7 @@ class Config:
 # --------------------------------------------------------------------------- #
 def _encode_image(image_path: str | Path) -> str:
     path = Path(image_path)
-    if not path.exists():
+    if not path.is_file():
         raise FileNotFoundError(f"Image not found: {path}")
     return base64.b64encode(path.read_bytes()).decode("utf-8")
 
@@ -95,13 +95,13 @@ def clean_markdown(text: str) -> str:
     stripped = text.strip()
     if stripped.startswith("```"):
         lines = stripped.splitlines()
-        # Drop the opening fence (``` or ```markdown).
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        # Drop the closing fence.
-        if lines and lines[-1].strip().startswith("```"):
-            lines = lines[:-1]
-        stripped = "\n".join(lines).strip()
+        if (
+            len(lines) >= 2
+            and lines[0].startswith("```")
+            and lines[-1].strip() == "```"
+            and not any(line.strip().startswith("```") for line in lines[1:-1])
+        ):
+            return "\n".join(lines[1:-1]).strip()
     return stripped
 
 
@@ -159,15 +159,21 @@ def image_to_markdown(
             f"Ollama does not have the model '{cfg.model}'. Pull it with:\n"
             f"    ollama pull {cfg.model}"
         )
-    resp.raise_for_status()
+    try:
+        resp.raise_for_status()
+    except requests.exceptions.HTTPError as exc:
+        raise RuntimeError(f"Ollama returned HTTP {resp.status_code}: {exc}") from exc
 
-    data = resp.json()
-    content = data.get("message", {}).get("content", "")
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise RuntimeError("Ollama returned an invalid JSON response.") from exc
+    content = (data.get("message") or {}).get("content") or ""
     return clean_markdown(content)
 
 
 def list_models(cfg: Config | None = None) -> list[str]:
-    """Return the vision-capable model tags installed in the local Ollama."""
+    """Return the model tags installed in the local Ollama."""
     cfg = cfg or Config()
     url = f"{cfg.ollama_host.rstrip('/')}/api/tags"
     try:
