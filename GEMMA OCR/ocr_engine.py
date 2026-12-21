@@ -65,7 +65,12 @@ def is_ollama_available() -> bool:
 
 def _image_to_png_bytes(image: Image.Image) -> bytes:
     """Normalize any PIL image into PNG bytes Ollama can ingest."""
-    if image.mode not in ("RGB", "L"):
+    if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
+        rgba = image.convert("RGBA")
+        background = Image.new("RGB", rgba.size, (255, 255, 255))
+        background.paste(rgba, mask=rgba.getchannel("A"))
+        image = background
+    elif image.mode not in ("RGB", "L"):
         image = image.convert("RGB")
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
@@ -100,5 +105,5 @@ def extract_text(
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(str(exc)) from exc
 
-    content = response.get("message", {}).get("content", "").strip()
+    content = ((response.get("message") or {}).get("content") or "").strip()
     return OCRResult(text=content, model=model)
