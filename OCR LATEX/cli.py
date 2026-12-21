@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.host:
         cfg.ollama_host = args.host
     if args.model:
-        if cfg.backend == "ollama":
+        if cfg.backend.strip().lower() == "ollama":
             cfg.ollama_model = args.model
         else:
             cfg.api_model = args.model

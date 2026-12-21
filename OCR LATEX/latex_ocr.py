@@ -92,16 +92,19 @@ def clean_latex(text: str) -> str:
     """Strip markdown fences and stray math delimiters from model output."""
     text = text.strip()
 
-    # Remove ```latex ... ``` or ``` ... ``` fences.
+    # Remove a single outer ```latex ... ``` or ``` ... ``` fence only.
     fence = re.match(r"^```[a-zA-Z]*\n?(.*?)\n?```$", text, flags=re.DOTALL)
-    if fence:
+    if fence and "```" not in fence.group(1):
         text = fence.group(1).strip()
 
-    # Remove a single pair of surrounding $$ or $ delimiters.
-    for delim in ("$$", "$", r"\[", r"\("):
-        closing = {"$$": "$$", "$": "$", r"\[": r"\]", r"\(": r"\)"}[delim]
+    # Remove a single pair of surrounding delimiters only when the closing
+    # delimiter does not appear earlier (preserving "$x$ + $y$" etc.).
+    closings = {"$$": "$$", "$": "$", r"\[": r"\]", r"\(": r"\)"}
+    for delim, closing in closings.items():
         if text.startswith(delim) and text.endswith(closing) and len(text) > len(delim) + len(closing):
-            text = text[len(delim): -len(closing)].strip()
+            inner = text[len(delim): -len(closing)]
+            if closing not in inner:
+                text = inner.strip()
             break
 
     return text.strip()
@@ -126,15 +129,27 @@ def _ocr_with_ollama(image_b64: str, cfg: Config) -> str:
             "Is it installed and running? Start it with `ollama serve` and pull "
             f"the model with `ollama pull {cfg.ollama_model}`."
         ) from exc
+    except requests.exceptions.Timeout as exc:
+        raise RuntimeError(
+            f"Ollama request timed out after {cfg.timeout}s."
+        ) from exc
+    except requests.exceptions.RequestException as exc:
+        raise RuntimeError(f"Ollama request failed: {exc}") from exc
 
     if resp.status_code == 404:
         raise RuntimeError(
             f"Ollama does not have the model '{cfg.ollama_model}'. "
             f"Pull it first: `ollama pull {cfg.ollama_model}`."
         )
-    resp.raise_for_status()
-    data = resp.json()
-    return data.get("message", {}).get("content", "")
+    try:
+        resp.raise_for_status()
+    except requests.exceptions.HTTPError as exc:
+        raise RuntimeError(f"Ollama returned HTTP {resp.status_code}: {exc}") from exc
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise RuntimeError("Ollama returned an invalid JSON response.") from exc
+    return (data.get("message") or {}).get("content") or ""
 
 
 def _ocr_with_openai(image_b64: str, mime: str, cfg: Config) -> str:
@@ -152,23 +167,26 @@ def _ocr_with_openai(image_b64: str, mime: str, cfg: Config) -> str:
         ) from exc
 
     client = OpenAI(api_key=cfg.api_key, base_url=cfg.api_base)
-    resp = client.chat.completions.create(
-        model=cfg.api_model,
-        temperature=0,
-        timeout=cfg.timeout,
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": PROMPT},
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:{mime};base64,{image_b64}"},
-                    },
-                ],
-            }
-        ],
-    )
+    try:
+        resp = client.chat.completions.create(
+            model=cfg.api_model,
+            temperature=0,
+            timeout=cfg.timeout,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": PROMPT},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:{mime};base64,{image_b64}"},
+                        },
+                    ],
+                }
+            ],
+        )
+    except Exception as exc:
+        raise RuntimeError(f"OpenAI-compatible request failed: {exc}") from exc
     return resp.choices[0].message.content or ""
 
 
@@ -188,9 +206,10 @@ def image_to_latex(image_path: str | Path, cfg: Config | None = None) -> str:
     cfg = cfg or Config()
     image_b64 = _read_image_b64(image_path)
 
-    if cfg.backend == "ollama":
+    backend = cfg.backend.strip().lower()
+    if backend == "ollama":
         raw = _ocr_with_ollama(image_b64, cfg)
-    elif cfg.backend == "openai":
+    elif backend == "openai":
         raw = _ocr_with_openai(image_b64, _guess_mime(image_path), cfg)
     else:
         raise ValueError(
