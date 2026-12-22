@@ -30,6 +30,25 @@ class LlamaOcrTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "HTTP 500"):
                 ocr.image_to_markdown("doc.png", ocr.Config())
 
+    def test_image_to_markdown_wraps_request_exception(self):
+        with mock.patch.object(ocr, "_encode_image", return_value="img"), \
+             mock.patch.object(
+                 ocr.requests,
+                 "post",
+                 side_effect=requests.exceptions.InvalidURL("bad url"),
+             ):
+            with self.assertRaisesRegex(RuntimeError, "Ollama request failed"):
+                ocr.image_to_markdown("doc.png", ocr.Config())
+
+    def test_list_models_handles_invalid_json_and_unexpected_shapes(self):
+        bad_json = mock.Mock()
+        bad_json.json.side_effect = ValueError("not json")
+        list_body = mock.Mock(json=mock.Mock(return_value=[]))
+        null_models = mock.Mock(json=mock.Mock(return_value={"models": None}))
+        for resp in (bad_json, list_body, null_models):
+            with mock.patch.object(ocr.requests, "get", return_value=resp):
+                self.assertEqual(ocr.list_models(ocr.Config()), [])
+
 
 if __name__ == "__main__":
     unittest.main()

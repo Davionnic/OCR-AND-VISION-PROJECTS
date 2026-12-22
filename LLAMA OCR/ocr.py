@@ -153,6 +153,8 @@ def image_to_markdown(
             f"Ollama timed out after {cfg.timeout}s. The model may still be "
             "loading; try again, or raise LLAMA_OCR_TIMEOUT."
         ) from exc
+    except requests.exceptions.RequestException as exc:
+        raise RuntimeError(f"Ollama request failed: {exc}") from exc
 
     if resp.status_code == 404:
         raise RuntimeError(
@@ -179,6 +181,12 @@ def list_models(cfg: Config | None = None) -> list[str]:
     try:
         resp = requests.get(url, timeout=10)
         resp.raise_for_status()
-    except requests.exceptions.RequestException:
+        data = resp.json()
+    except (requests.exceptions.RequestException, ValueError):
         return []
-    return [m.get("name", "") for m in resp.json().get("models", []) if m.get("name")]
+    if not isinstance(data, dict):
+        return []
+    models = data.get("models")
+    if not isinstance(models, list):
+        return []
+    return [m.get("name", "") for m in models if isinstance(m, dict) and m.get("name")]
