@@ -89,21 +89,25 @@ def _resized_dims(inputs) -> tuple[int, int]:
 
 def _extract_json_array(text: str):
     """Pull the first JSON array out of the model output, tolerating fences."""
-    # Strip ```json ... ``` fences if present.
-    fenced = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
-    candidate = fenced.group(1).strip() if fenced else text
-
     decoder = json.JSONDecoder()
-    pos = candidate.find("[")
-    while pos != -1:
-        try:
-            obj, _ = decoder.raw_decode(candidate[pos:])
-            if isinstance(obj, list):
-                return obj
-        except json.JSONDecodeError:
-            pass
-        pos = candidate.find("[", pos + 1)
-    return None
+
+    def _scan(candidate: str):
+        pos = candidate.find("[")
+        while pos != -1:
+            try:
+                obj, _ = decoder.raw_decode(candidate[pos:])
+                if isinstance(obj, list):
+                    return obj
+            except json.JSONDecodeError:
+                pass
+            pos = candidate.find("[", pos + 1)
+        return None
+
+    for match in re.finditer(r"```(?:json)?\s*(.*?)```", text, re.DOTALL | re.IGNORECASE):
+        found = _scan(match.group(1).strip())
+        if found is not None:
+            return found
+    return _scan(text)
 
 
 def text_spotting(
@@ -134,6 +138,8 @@ def text_spotting(
             bbox = item.get("bbox")
         if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
             continue
+        if any(isinstance(v, bool) for v in bbox):
+            continue
         try:
             coords = [float(v) for v in bbox]
         except (TypeError, ValueError):
@@ -149,6 +155,8 @@ def text_spotting(
         x2 = max(0, min(orig_w, x2))
         y1 = max(0, min(orig_h, y1))
         y2 = max(0, min(orig_h, y2))
+        if x1 == x2 or y1 == y2:
+            continue
 
         raw_text = item.get("text_content")
         if raw_text is None:

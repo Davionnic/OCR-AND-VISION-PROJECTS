@@ -43,6 +43,27 @@ class QwenInferenceTests(unittest.TestCase):
         self.assertEqual(len(boxes), 1)
         self.assertEqual(boxes[0].text, "0")
 
+    def test_extract_json_array_skips_non_json_fence(self):
+        mod = _load_inference()
+        raw = '```text\nDetected regions:\n```\n```json\n[{"bbox_2d": [1, 2, 3, 4], "text": "ok"}]\n```'
+        self.assertEqual(
+            mod._extract_json_array(raw),
+            [{"bbox_2d": [1, 2, 3, 4], "text": "ok"}],
+        )
+
+    def test_text_spotting_rejects_bool_and_degenerate_bboxes(self):
+        mod = _load_inference()
+        payload = (
+            '[{"bbox_2d": [true, false, 10, 20], "text_content": "bool"}, '
+            '{"bbox_2d": [200, 200, 300, 300], "text_content": "oob"}, '
+            '{"bbox_2d": [1, 2, 10, 20], "text_content": "valid"}]'
+        )
+        img = Image.new("RGB", (100, 100))
+        fake_inputs = {"image_grid_thw": [mock.Mock(tolist=lambda: [1, 10, 10])]}
+        with mock.patch.object(mod, "_run", return_value=(payload, fake_inputs)):
+            boxes, _ = mod.text_spotting(object(), img)
+        self.assertEqual([b.text for b in boxes], ["valid"])
+
 
 if __name__ == "__main__":
     unittest.main()
