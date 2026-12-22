@@ -18,7 +18,7 @@ from __future__ import annotations
 import base64
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import requests
@@ -49,20 +49,31 @@ PROMPT = (
 )
 
 
+def _env(name: str, default: str) -> str:
+    return os.getenv(name, default)
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    return int(raw)
+
+
 @dataclass
 class Config:
     """Runtime configuration for an OCR request."""
 
-    backend: str = os.getenv("LATEX_OCR_BACKEND", "ollama")
+    backend: str = field(default_factory=lambda: _env("LATEX_OCR_BACKEND", "ollama"))
     # Ollama settings
-    ollama_host: str = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-    ollama_model: str = os.getenv("OLLAMA_MODEL", "qwen2.5vl:3b")
+    ollama_host: str = field(default_factory=lambda: _env("OLLAMA_HOST", "http://localhost:11434"))
+    ollama_model: str = field(default_factory=lambda: _env("OLLAMA_MODEL", "qwen2.5vl:3b"))
     # OpenAI-compatible settings
-    api_base: str = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
-    api_key: str = os.getenv("OPENAI_API_KEY", "")
-    api_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    api_base: str = field(default_factory=lambda: _env("OPENAI_BASE_URL", "https://api.openai.com/v1"))
+    api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY", ""))
+    api_model: str = field(default_factory=lambda: _env("OPENAI_MODEL", "gpt-4o-mini"))
     # Shared
-    timeout: int = int(os.getenv("LATEX_OCR_TIMEOUT", "180"))
+    timeout: int = field(default_factory=lambda: _env_int("LATEX_OCR_TIMEOUT", 180))
 
 
 # --------------------------------------------------------------------------- #
@@ -187,6 +198,8 @@ def _ocr_with_openai(image_b64: str, mime: str, cfg: Config) -> str:
         )
     except Exception as exc:
         raise RuntimeError(f"OpenAI-compatible request failed: {exc}") from exc
+    if not resp.choices or resp.choices[0].message is None:
+        return ""
     return resp.choices[0].message.content or ""
 
 

@@ -32,6 +32,18 @@ class LatexOcrTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "timed out"):
                 latex_ocr._ocr_with_ollama("img", cfg)
 
+    def test_config_reads_env_at_instantiation_time(self):
+        env = {
+            "LATEX_OCR_BACKEND": "openai",
+            "OLLAMA_MODEL": "custom-model:7b",
+            "LATEX_OCR_TIMEOUT": "",
+        }
+        with mock.patch.dict("os.environ", env, clear=False):
+            cfg = latex_ocr.Config()
+        self.assertEqual(cfg.backend, "openai")
+        self.assertEqual(cfg.ollama_model, "custom-model:7b")
+        self.assertEqual(cfg.timeout, 180)
+
 
 if __name__ == "__main__":
     unittest.main()
