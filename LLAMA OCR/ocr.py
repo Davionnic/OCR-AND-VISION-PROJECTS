@@ -79,6 +79,21 @@ class Config:
         default_factory=lambda: float(_env("LLAMA_OCR_TEMPERATURE", "0.0"))
     )
 
+    def __post_init__(self) -> None:
+        import math
+
+        if isinstance(self.timeout, bool) or not isinstance(self.timeout, int) or self.timeout <= 0:
+            raise ValueError(f"LLAMA_OCR_TIMEOUT must be a positive integer, got {self.timeout!r}")
+        if (
+            isinstance(self.temperature, bool)
+            or not isinstance(self.temperature, (int, float))
+            or not math.isfinite(self.temperature)
+            or not (0.0 <= self.temperature <= 2.0)
+        ):
+            raise ValueError(
+                f"LLAMA_OCR_TEMPERATURE must be a finite number in [0.0, 2.0], got {self.temperature!r}"
+            )
+
 
 # --------------------------------------------------------------------------- #
 # Helpers

@@ -49,6 +49,17 @@ class LlamaOcrTests(unittest.TestCase):
             with mock.patch.object(ocr.requests, "get", return_value=resp):
                 self.assertEqual(ocr.list_models(ocr.Config()), [])
 
+    def test_config_validates_timeout_and_temperature(self):
+        for bad_timeout in (0, -5, True):
+            with self.subTest(timeout=bad_timeout), self.assertRaises(ValueError):
+                ocr.Config(timeout=bad_timeout)
+        for bad_temp in (-0.1, 2.1, float("nan"), float("inf"), False):
+            with self.subTest(temperature=bad_temp), self.assertRaises(ValueError):
+                ocr.Config(temperature=bad_temp)
+        cfg = ocr.Config(timeout=60, temperature=0.2)
+        self.assertEqual(cfg.timeout, 60)
+        self.assertEqual(cfg.temperature, 0.2)
+
 
 if __name__ == "__main__":
     unittest.main()
