@@ -24,6 +24,18 @@ class GemmaOcrEngineTests(unittest.TestCase):
             result = ocr_engine.extract_text(img)
         self.assertEqual(result.text, "")
 
+    def test_list_local_models_guards_malformed_shapes(self):
+        for payload in ({"models": None}, [], {"models": ["bad-item"]}):
+            with mock.patch.object(ocr_engine.ollama, "list", return_value=payload):
+                self.assertEqual(ocr_engine.list_local_models(), [])
+
+    def test_extract_text_raises_runtime_error_on_malformed_payload(self):
+        img = Image.new("RGB", (2, 2), (255, 255, 255))
+        for payload in ({"message": "bad"}, []):
+            with mock.patch.object(ocr_engine.ollama, "chat", return_value=payload):
+                with self.assertRaises(RuntimeError):
+                    ocr_engine.extract_text(img)
+
 
 if __name__ == "__main__":
     unittest.main()

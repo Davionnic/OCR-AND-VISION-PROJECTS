@@ -46,8 +46,15 @@ def list_local_models() -> list[str]:
     except Exception:  # noqa: BLE001 - surfaced to the UI layer
         return []
 
+    if not hasattr(response, "get"):
+        return []
+    raw_models = response.get("models")
+    if not isinstance(raw_models, list):
+        return []
     models: list[str] = []
-    for item in response.get("models", []):
+    for item in raw_models:
+        if not hasattr(item, "get"):
+            continue
         name = item.get("model") or item.get("name")
         if name:
             models.append(name)
@@ -105,5 +112,12 @@ def extract_text(
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(str(exc)) from exc
 
-    content = ((response.get("message") or {}).get("content") or "").strip()
+    if not hasattr(response, "get"):
+        raise RuntimeError("Ollama returned an unexpected response payload.")
+    message = response.get("message")
+    if message is None:
+        message = {}
+    elif not hasattr(message, "get"):
+        raise RuntimeError("Ollama returned an unexpected message payload.")
+    content = (message.get("content") or "").strip()
     return OCRResult(text=content, model=model)
