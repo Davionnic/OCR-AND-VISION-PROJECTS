@@ -50,14 +50,17 @@ PROMPT = (
 
 
 def _env(name: str, default: str) -> str:
-    return os.getenv(name, default)
+    return os.getenv(name, "").strip() or default
 
 
 def _env_int(name: str, default: int) -> int:
     raw = os.getenv(name, "").strip()
     if not raw:
         return default
-    return int(raw)
+    value = int(raw)
+    if value <= 0:
+        raise ValueError(f"{name} must be a positive integer, got {raw!r}")
+    return value
 
 
 @dataclass
@@ -160,7 +163,17 @@ def _ocr_with_ollama(image_b64: str, cfg: Config) -> str:
         data = resp.json()
     except ValueError as exc:
         raise RuntimeError("Ollama returned an invalid JSON response.") from exc
-    return (data.get("message") or {}).get("content") or ""
+    if not isinstance(data, dict):
+        raise RuntimeError("Ollama returned an unexpected response payload.")
+    message = data.get("message")
+    if message is None:
+        message = {}
+    elif not isinstance(message, dict):
+        raise RuntimeError("Ollama returned an unexpected message payload.")
+    content = message.get("content") or ""
+    if not isinstance(content, str):
+        raise RuntimeError("Ollama returned an unexpected message content payload.")
+    return content
 
 
 def _ocr_with_openai(image_b64: str, mime: str, cfg: Config) -> str:

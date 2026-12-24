@@ -44,6 +44,23 @@ class LatexOcrTests(unittest.TestCase):
         self.assertEqual(cfg.ollama_model, "custom-model:7b")
         self.assertEqual(cfg.timeout, 180)
 
+    def test_config_rejects_non_positive_timeout_and_guards_ollama_payload(self):
+        for bad in ("0", "-10"):
+            with mock.patch.dict("os.environ", {"LATEX_OCR_TIMEOUT": bad}, clear=False):
+                with self.assertRaisesRegex(ValueError, "positive integer"):
+                    latex_ocr.Config()
+        with mock.patch.dict("os.environ", {"LATEX_OCR_BACKEND": "   "}, clear=False):
+            self.assertEqual(latex_ocr.Config().backend, "ollama")
+
+        cfg = latex_ocr.Config(timeout=5)
+        for body in ([], {"message": "bad"}, {"message": {"content": ["x"]}}):
+            resp = mock.Mock(status_code=200)
+            resp.raise_for_status.return_value = None
+            resp.json.return_value = body
+            with mock.patch.object(latex_ocr.requests, "post", return_value=resp):
+                with self.assertRaisesRegex(RuntimeError, "unexpected"):
+                    latex_ocr._ocr_with_ollama("img", cfg)
+
 
 if __name__ == "__main__":
     unittest.main()
