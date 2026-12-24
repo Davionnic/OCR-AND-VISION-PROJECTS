@@ -60,6 +60,21 @@ class LlamaOcrTests(unittest.TestCase):
         self.assertEqual(cfg.timeout, 60)
         self.assertEqual(cfg.temperature, 0.2)
 
+    def test_env_strips_blank_and_image_to_markdown_guards_payload_shape(self):
+        with mock.patch.dict("os.environ", {"OLLAMA_HOST": "   ", "LLAMA_OCR_MODEL": "  m:1  "}, clear=False):
+            cfg = ocr.Config()
+        self.assertEqual(cfg.ollama_host, "http://localhost:11434")
+        self.assertEqual(cfg.model, "m:1")
+
+        for body in ([], {"message": "bad"}, {"message": {"content": 123}}):
+            resp = mock.Mock(status_code=200)
+            resp.raise_for_status.return_value = None
+            resp.json.return_value = body
+            with mock.patch.object(ocr, "_encode_image", return_value="img"), \
+                 mock.patch.object(ocr.requests, "post", return_value=resp):
+                with self.assertRaisesRegex(RuntimeError, "unexpected"):
+                    ocr.image_to_markdown("doc.png", ocr.Config())
+
 
 if __name__ == "__main__":
     unittest.main()

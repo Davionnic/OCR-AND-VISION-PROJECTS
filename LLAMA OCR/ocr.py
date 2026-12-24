@@ -55,8 +55,8 @@ DEFAULT_SYSTEM_PROMPT = (
 # Configuration
 # --------------------------------------------------------------------------- #
 def _env(name: str, default: str) -> str:
-    value = os.getenv(name)
-    return value if value not in (None, "") else default
+    value = (os.getenv(name) or "").strip()
+    return value or default
 
 
 @dataclass
@@ -185,7 +185,16 @@ def image_to_markdown(
         data = resp.json()
     except ValueError as exc:
         raise RuntimeError("Ollama returned an invalid JSON response.") from exc
-    content = (data.get("message") or {}).get("content") or ""
+    if not isinstance(data, dict):
+        raise RuntimeError("Ollama returned an unexpected response payload.")
+    message = data.get("message")
+    if message is None:
+        message = {}
+    elif not isinstance(message, dict):
+        raise RuntimeError("Ollama returned an unexpected message payload.")
+    content = message.get("content") or ""
+    if not isinstance(content, str):
+        raise RuntimeError("Ollama returned an unexpected message content payload.")
     return clean_markdown(content)
 
 
