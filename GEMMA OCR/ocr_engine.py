@@ -56,8 +56,8 @@ def list_local_models() -> list[str]:
         if not hasattr(item, "get"):
             continue
         name = item.get("model") or item.get("name")
-        if name:
-            models.append(name)
+        if isinstance(name, str) and name.strip():
+            models.append(name.strip())
     return models
 
 
@@ -94,6 +94,9 @@ def extract_text(
     Raises:
         RuntimeError: if the Ollama call fails (server down, model missing, ...).
     """
+    model = (model or "").strip()
+    if not model:
+        raise ValueError("Model name must not be blank.")
     png_bytes = _image_to_png_bytes(image)
     encoded = base64.b64encode(png_bytes).decode("utf-8")
 
@@ -119,5 +122,8 @@ def extract_text(
         message = {}
     elif not hasattr(message, "get"):
         raise RuntimeError("Ollama returned an unexpected message payload.")
-    content = (message.get("content") or "").strip()
+    raw_content = message.get("content")
+    if raw_content is not None and not isinstance(raw_content, str):
+        raise RuntimeError("Ollama returned an unexpected message content payload.")
+    content = (raw_content or "").strip()
     return OCRResult(text=content, model=model)
