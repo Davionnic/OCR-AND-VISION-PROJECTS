@@ -151,11 +151,11 @@ def text_spotting(
         # Rescale from resized space to original pixels and clamp.
         x1, x2 = sorted((x1 * sx, x2 * sx))
         y1, y2 = sorted((y1 * sy, y2 * sy))
-        x1 = max(0, min(orig_w, x1))
-        x2 = max(0, min(orig_w, x2))
-        y1 = max(0, min(orig_h, y1))
-        y2 = max(0, min(orig_h, y2))
-        if x1 == x2 or y1 == y2:
+        ix1 = int(max(0, min(orig_w, x1)))
+        ix2 = int(max(0, min(orig_w, x2)))
+        iy1 = int(max(0, min(orig_h, y1)))
+        iy2 = int(max(0, min(orig_h, y2)))
+        if ix1 == ix2 or iy1 == iy2:
             continue
 
         raw_text = item.get("text_content")
@@ -163,7 +163,7 @@ def text_spotting(
             raw_text = item.get("text")
         text_content = str(raw_text if raw_text is not None else "").strip()
         boxes.append(
-            TextBox(bbox=(int(x1), int(y1), int(x2), int(y2)), text=text_content)
+            TextBox(bbox=(ix1, iy1, ix2, iy2), text=text_content)
         )
 
     return boxes, raw

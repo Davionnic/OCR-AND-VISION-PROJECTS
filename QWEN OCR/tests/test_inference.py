@@ -56,6 +56,7 @@ class QwenInferenceTests(unittest.TestCase):
         payload = (
             '[{"bbox_2d": [true, false, 10, 20], "text_content": "bool"}, '
             '{"bbox_2d": [200, 200, 300, 300], "text_content": "oob"}, '
+            '{"bbox_2d": [10.1, 20.1, 10.9, 20.9], "text_content": "subpixel"}, '
             '{"bbox_2d": [1, 2, 10, 20], "text_content": "valid"}]'
         )
         img = Image.new("RGB", (100, 100))
