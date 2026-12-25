@@ -76,6 +76,7 @@ All settings can be overridden with environment variables (see `config.py`):
 | `QWEN_OCR_DTYPE` | `auto` | torch dtype (`auto`, `float16`, `bfloat16`). |
 | `QWEN_OCR_4BIT` | `0` | Set `1` for 4-bit quantization (needs `bitsandbytes` + CUDA). |
 | `QWEN_OCR_FLASH_ATTN` | `0` | Set `1` to use FlashAttention-2 (needs `flash-attn` + CUDA). |
+| `QWEN_OCR_MIN_PIXELS` | `200704` | Min pixels for smart-resize (must be <= `QWEN_OCR_MAX_PIXELS`). |
 | `QWEN_OCR_MAX_PIXELS` | `1003520` | Max pixels for smart-resize (detail vs. VRAM). |
 | `QWEN_OCR_MAX_NEW_TOKENS` | `2048` | Generation length cap. |
 

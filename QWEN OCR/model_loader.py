@@ -32,9 +32,13 @@ class LoadedModel:
 
 
 def _resolve_dtype(torch, dtype_str: str):
-    if dtype_str == "auto":
+    cleaned = (dtype_str or "").strip()
+    if not cleaned or cleaned.lower() == "auto":
         return "auto"
-    return getattr(torch, dtype_str)
+    resolved = getattr(torch, cleaned, None)
+    if not isinstance(resolved, torch.dtype):
+        raise ValueError(f"Unsupported torch dtype: {dtype_str!r}")
+    return resolved
 
 
 @_cache_resource
