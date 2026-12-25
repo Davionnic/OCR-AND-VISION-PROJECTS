@@ -61,6 +61,12 @@ class LatexOcrTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "unexpected"):
                     latex_ocr._ocr_with_ollama("img", cfg)
 
+    def test_openai_backend_rejects_blank_api_key(self):
+        for bad_key in ("", "   "):
+            cfg = latex_ocr.Config(backend="openai", api_key=bad_key)
+            with self.assertRaisesRegex(RuntimeError, "No API key set"):
+                latex_ocr._ocr_with_openai("img", "image/png", cfg)
+
 
 if __name__ == "__main__":
     unittest.main()

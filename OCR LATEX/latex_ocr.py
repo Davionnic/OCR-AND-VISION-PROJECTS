@@ -177,7 +177,8 @@ def _ocr_with_ollama(image_b64: str, cfg: Config) -> str:
 
 
 def _ocr_with_openai(image_b64: str, mime: str, cfg: Config) -> str:
-    if not cfg.api_key:
+    api_key = (cfg.api_key or "").strip()
+    if not api_key:
         raise RuntimeError(
             "No API key set. Export OPENAI_API_KEY (and optionally "
             "OPENAI_BASE_URL / OPENAI_MODEL) to use the cloud backend."
@@ -190,7 +191,7 @@ def _ocr_with_openai(image_b64: str, mime: str, cfg: Config) -> str:
             "Install it with `pip install openai`."
         ) from exc
 
-    client = OpenAI(api_key=cfg.api_key, base_url=cfg.api_base)
+    client = OpenAI(api_key=api_key, base_url=cfg.api_base)
     try:
         resp = client.chat.completions.create(
             model=cfg.api_model,
