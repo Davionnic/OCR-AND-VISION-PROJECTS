@@ -6,7 +6,7 @@ Run with:  streamlit run app.py
 from __future__ import annotations
 
 import streamlit as st
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 import ocr_engine
 
@@ -97,14 +97,18 @@ def main() -> None:
 
         image: Image.Image | None = None
         if uploaded is not None:
-            image = Image.open(uploaded)
-            st.image(image, caption=uploaded.name, use_container_width=True)
+            try:
+                image = Image.open(uploaded)
+                st.image(image, caption=uploaded.name, use_container_width=True)
+            except (UnidentifiedImageError, OSError, ValueError) as exc:
+                st.error(f"Could not read the uploaded image: {exc}")
+                image = None
 
         run = st.button(
             "✨ Extract text",
             type="primary",
             use_container_width=True,
-            disabled=uploaded is None,
+            disabled=image is None,
         )
 
     if run and image is not None:
@@ -113,7 +117,7 @@ def main() -> None:
                 result = ocr_engine.extract_text(image, model=model, prompt=prompt)
                 st.session_state.result = result.text
                 st.session_state.result_name = uploaded.name
-            except RuntimeError as exc:
+            except (RuntimeError, ValueError, OSError) as exc:
                 st.session_state.result = None
                 st.error(f"OCR failed: {exc}")
 

@@ -41,6 +41,20 @@ class GemmaOcrEngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ocr_engine.extract_text(img, model="   ")
 
+    def test_pa_alpha_image_flattens_onto_white_and_blank_prompt_uses_default(self):
+        pa_img = Image.new("PA", (2, 2), (0, 0))
+        out = Image.open(io.BytesIO(ocr_engine._image_to_png_bytes(pa_img)))
+        self.assertEqual(out.mode, "RGB")
+        self.assertEqual(out.getpixel((0, 0)), (255, 255, 255))
+
+        img = Image.new("RGB", (2, 2), (255, 255, 255))
+        with mock.patch.object(
+            ocr_engine.ollama, "chat", return_value={"message": {"content": "ok"}}
+        ) as chat_mock:
+            ocr_engine.extract_text(img, prompt="   ")
+        sent_prompt = chat_mock.call_args.kwargs["messages"][0]["content"]
+        self.assertEqual(sent_prompt, ocr_engine.STRUCTURED_PROMPT)
+
 
 if __name__ == "__main__":
     unittest.main()

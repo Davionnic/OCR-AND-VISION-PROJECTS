@@ -72,7 +72,7 @@ def is_ollama_available() -> bool:
 
 def _image_to_png_bytes(image: Image.Image) -> bytes:
     """Normalize any PIL image into PNG bytes Ollama can ingest."""
-    if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
+    if "A" in image.getbands() or image.mode == "PA" or (image.mode == "P" and "transparency" in image.info):
         rgba = image.convert("RGBA")
         background = Image.new("RGB", rgba.size, (255, 255, 255))
         background.paste(rgba, mask=rgba.getchannel("A"))
@@ -97,6 +97,7 @@ def extract_text(
     model = (model or "").strip()
     if not model:
         raise ValueError("Model name must not be blank.")
+    effective_prompt = (prompt or "").strip() or STRUCTURED_PROMPT
     png_bytes = _image_to_png_bytes(image)
     encoded = base64.b64encode(png_bytes).decode("utf-8")
 
@@ -106,7 +107,7 @@ def extract_text(
             messages=[
                 {
                     "role": "user",
-                    "content": prompt,
+                    "content": effective_prompt,
                     "images": [encoded],
                 }
             ],
