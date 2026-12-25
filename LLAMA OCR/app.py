@@ -40,9 +40,11 @@ with st.sidebar:
         )
 
     with st.expander("Advanced"):
-        cfg.temperature = st.slider("Temperature", 0.0, 1.0, cfg.temperature, 0.05)
-        cfg.timeout = st.number_input(
-            "Timeout (s)", min_value=30, max_value=1800, value=cfg.timeout, step=30
+        cfg.temperature = st.slider("Temperature", 0.0, 2.0, float(cfg.temperature), 0.05)
+        cfg.timeout = int(
+            st.number_input(
+                "Timeout (s)", min_value=1, max_value=3600, value=min(3600, max(1, cfg.timeout)), step=30
+            )
         )
         cfg.system_prompt = st.text_area(
             "System prompt", value=cfg.system_prompt, height=200

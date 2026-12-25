@@ -75,6 +75,14 @@ class LlamaOcrTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "unexpected"):
                     ocr.image_to_markdown("doc.png", ocr.Config())
 
+    def test_app_controls_accept_valid_config_bounds(self):
+        app_src = (Path(__file__).resolve().parent.parent / "app.py").read_text(encoding="utf-8")
+        self.assertIn('st.slider("Temperature", 0.0, 2.0,', app_src)
+        self.assertIn("min_value=1, max_value=3600", app_src)
+        cfg = ocr.Config(timeout=15, temperature=1.5)
+        self.assertEqual(cfg.timeout, 15)
+        self.assertEqual(cfg.temperature, 1.5)
+
 
 if __name__ == "__main__":
     unittest.main()
