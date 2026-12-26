@@ -11,7 +11,7 @@ import io
 import time
 
 import streamlit as st
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 import config
 from drawing import draw_boxes
@@ -31,9 +31,22 @@ def _get_model():
     return load_model()
 
 
+def _to_rgb_white_bg(image: Image.Image) -> Image.Image:
+    if (
+        "A" in image.getbands()
+        or image.mode == "PA"
+        or (image.mode == "P" and "transparency" in image.info)
+    ):
+        rgba = image.convert("RGBA")
+        bg = Image.new("RGB", rgba.size, (255, 255, 255))
+        bg.paste(rgba, mask=rgba.getchannel("A"))
+        return bg
+    return image.convert("RGB")
+
+
 def _image_to_png_bytes(image: Image.Image) -> bytes:
     buf = io.BytesIO()
-    image.convert("RGB").save(buf, format="PNG")
+    _to_rgb_white_bg(image).save(buf, format="PNG")
     return buf.getvalue()
 
 
@@ -59,9 +72,12 @@ def sidebar() -> dict:
 
         st.divider()
         if st.button("Load / warm up model", use_container_width=True):
-            with st.spinner("Loading Qwen 2.5 VL weights… (first run downloads them)"):
-                _get_model()
-            st.success("Model ready.")
+            try:
+                with st.spinner("Loading Qwen 2.5 VL weights… (first run downloads them)"):
+                    _get_model()
+                st.success("Model ready.")
+            except Exception as exc:
+                st.error(f"Failed to load the model: {exc}")
 
         return opts
 
@@ -154,7 +170,11 @@ def main() -> None:
         st.info("Upload an image to get started, or warm up the model from the sidebar.")
         return
 
-    image = Image.open(uploaded).convert("RGB")
+    try:
+        image = _to_rgb_white_bg(Image.open(uploaded))
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        st.error(f"Could not read the uploaded image: {exc}")
+        return
 
     left, right = st.columns(2)
     with left:
