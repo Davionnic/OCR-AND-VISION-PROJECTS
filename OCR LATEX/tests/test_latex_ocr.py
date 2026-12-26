@@ -67,6 +67,14 @@ class LatexOcrTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "No API key set"):
                 latex_ocr._ocr_with_openai("img", "image/png", cfg)
 
+    def test_config_post_init_validates_timeout_and_blank_fields(self):
+        for bad_timeout in (0, -5, False, True):
+            with self.assertRaisesRegex(ValueError, "timeout"):
+                latex_ocr.Config(timeout=bad_timeout)
+        for field_name in ("ollama_host", "ollama_model", "api_base", "api_model"):
+            with self.assertRaisesRegex(ValueError, field_name):
+                latex_ocr.Config(**{field_name: "   "})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -78,6 +78,15 @@ class Config:
     # Shared
     timeout: int = field(default_factory=lambda: _env_int("LATEX_OCR_TIMEOUT", 180))
 
+    def __post_init__(self) -> None:
+        if isinstance(self.timeout, bool) or not isinstance(self.timeout, int) or self.timeout <= 0:
+            raise ValueError(f"timeout must be a positive integer, got {self.timeout!r}")
+        for attr in ("ollama_host", "ollama_model", "api_base", "api_model"):
+            val = getattr(self, attr)
+            if not isinstance(val, str) or not val.strip():
+                raise ValueError(f"{attr} must not be blank")
+            setattr(self, attr, val.strip())
+
 
 # --------------------------------------------------------------------------- #
 # Helpers
