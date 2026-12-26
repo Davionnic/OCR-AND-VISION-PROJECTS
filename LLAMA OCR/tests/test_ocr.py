@@ -79,6 +79,7 @@ class LlamaOcrTests(unittest.TestCase):
         app_src = (Path(__file__).resolve().parent.parent / "app.py").read_text(encoding="utf-8")
         self.assertIn('st.slider("Temperature", 0.0, 2.0,', app_src)
         self.assertIn("min_value=1, max_value=3600", app_src)
+        self.assertLess(app_src.index("try:"), app_src.index("write_bytes(uploaded.getvalue())"))
         cfg = ocr.Config(timeout=15, temperature=1.5)
         self.assertEqual(cfg.timeout, 15)
         self.assertEqual(cfg.temperature, 1.5)

@@ -81,13 +81,13 @@ if uploaded is not None:
     if st.button("Extract text", type="primary"):
         suffix = Path(uploaded.name).suffix or ".png"
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-            tmp.write(uploaded.getvalue())
             tmp_path = tmp.name
 
         with col_out:
             st.subheader("Output")
             with st.spinner(f"Reading with {cfg.model}... (first run loads the model)"):
                 try:
+                    Path(tmp_path).write_bytes(uploaded.getvalue())
                     markdown = image_to_markdown(
                         tmp_path, cfg, prompt=extra_prompt or None
                     )

@@ -79,13 +79,13 @@ if uploaded is not None:
     if st.button("Convert to LaTeX", type="primary"):
         suffix = Path(uploaded.name).suffix or ".png"
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-            tmp.write(uploaded.getvalue())
             tmp_path = tmp.name
 
         with col_out:
             st.subheader("Output")
             with st.spinner("Asking Llama to read the equation..."):
                 try:
+                    Path(tmp_path).write_bytes(uploaded.getvalue())
                     latex = image_to_latex(tmp_path, cfg)
                 except Exception as exc:  # noqa: BLE001 - surface any error to UI
                     st.error(str(exc))
