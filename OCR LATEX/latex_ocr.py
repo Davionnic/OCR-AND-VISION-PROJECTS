@@ -221,9 +221,20 @@ def _ocr_with_openai(image_b64: str, mime: str, cfg: Config) -> str:
         )
     except Exception as exc:
         raise RuntimeError(f"OpenAI-compatible request failed: {exc}") from exc
-    if not resp.choices or resp.choices[0].message is None:
+    choices = getattr(resp, "choices", None)
+    if not isinstance(choices, (list, tuple)) or not choices:
         return ""
-    return resp.choices[0].message.content or ""
+    message = getattr(choices[0], "message", None)
+    if message is None:
+        return ""
+    content = getattr(message, "content", None)
+    if content is None:
+        return ""
+    if not isinstance(content, str):
+        raise RuntimeError(
+            "OpenAI-compatible backend returned an unexpected message content payload."
+        )
+    return content
 
 
 # --------------------------------------------------------------------------- #
