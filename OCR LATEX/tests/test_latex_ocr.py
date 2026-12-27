@@ -78,6 +78,17 @@ class LatexOcrTests(unittest.TestCase):
     def test_openai_backend_guards_response_shape(self):
         import types
 
+        def fake_openai_returning(response):
+            return types.SimpleNamespace(
+                OpenAI=lambda **kw: types.SimpleNamespace(
+                    chat=types.SimpleNamespace(
+                        completions=types.SimpleNamespace(
+                            create=lambda **ckw: response
+                        )
+                    )
+                )
+            )
+
         cfg = latex_ocr.Config(backend="openai", api_key="sk-test")
         responses = [
             (types.SimpleNamespace(), ""),
@@ -86,30 +97,19 @@ class LatexOcrTests(unittest.TestCase):
             (types.SimpleNamespace(choices=[types.SimpleNamespace(message=types.SimpleNamespace(content=None))]), ""),
         ]
         for resp, expected in responses:
-            fake_openai = types.SimpleNamespace(
-                OpenAI=lambda **kw: types.SimpleNamespace(
-                    chat=types.SimpleNamespace(
-                        completions=types.SimpleNamespace(create=lambda **ckw: resp)
-                    )
-                )
-            )
+            fake_openai = fake_openai_returning(resp)
             with mock.patch.dict(sys.modules, {"openai": fake_openai}):
                 self.assertEqual(latex_ocr._ocr_with_openai("img", "image/png", cfg), expected)
 
         bad_resp = types.SimpleNamespace(
             choices=[types.SimpleNamespace(message=types.SimpleNamespace(content=["block"]))]
         )
-        fake_openai = types.SimpleNamespace(
-            OpenAI=lambda **kw: types.SimpleNamespace(
-                chat=types.SimpleNamespace(
-                    completions=types.SimpleNamespace(create=lambda **ckw: bad_resp)
-                )
-            )
-        )
-        with mock.patch.dict(sys.modules, {"openai": fake_openai}):
-            with self.assertRaisesRegex(RuntimeError, "unexpected message content"):
-                latex_ocr._ocr_with_openai("img", "image/png", cfg)
-
+        fake_openai = fake_openai_returning(bad_resp)
+        with (
+            mock.patch.dict(sys.modules, {"openai": fake_openai}),
+            self.assertRaisesRegex(RuntimeError, "unexpected message content"),
+        ):
+            latex_ocr._ocr_with_openai("img", "image/png", cfg)
 
 if __name__ == "__main__":
     unittest.main()
