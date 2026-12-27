@@ -213,4 +213,13 @@ def list_models(cfg: Config | None = None) -> list[str]:
     models = data.get("models")
     if not isinstance(models, list):
         return []
-    return [m.get("name", "") for m in models if isinstance(m, dict) and m.get("name")]
+    names: list[str] = []
+    for m in models:
+        if not isinstance(m, dict):
+            continue
+        for key in ("model", "name"):
+            val = m.get(key)
+            if isinstance(val, str) and val.strip():
+                names.append(val.strip())
+                break
+    return names

@@ -49,6 +49,27 @@ class LlamaOcrTests(unittest.TestCase):
             with mock.patch.object(ocr.requests, "get", return_value=resp):
                 self.assertEqual(ocr.list_models(ocr.Config()), [])
 
+    def test_list_models_supports_model_key_and_filters_invalid_names(self):
+        resp = mock.Mock(
+            json=mock.Mock(
+                return_value={
+                    "models": [
+                        {"model": " llama3.2-vision:11b "},
+                        {"name": "minicpm-v"},
+                        {"model": "   ", "name": "fallback:1"},
+                        {"name": 123},
+                        {"model": "   "},
+                        "bad-entry",
+                    ]
+                }
+            )
+        )
+        with mock.patch.object(ocr.requests, "get", return_value=resp):
+            self.assertEqual(
+                ocr.list_models(ocr.Config()),
+                ["llama3.2-vision:11b", "minicpm-v", "fallback:1"],
+            )
+
     def test_config_validates_timeout_and_temperature(self):
         for bad_timeout in (0, -5, True):
             with self.subTest(timeout=bad_timeout), self.assertRaises(ValueError):
