@@ -55,6 +55,16 @@ class GemmaOcrEngineTests(unittest.TestCase):
         sent_prompt = chat_mock.call_args.kwargs["messages"][0]["content"]
         self.assertEqual(sent_prompt, ocr_engine.STRUCTURED_PROMPT)
 
+    def test_trns_transparency_on_l_and_rgb_png_flattens_onto_white(self):
+        for mode, color, trns in (("L", 0, 0), ("RGB", (0, 0, 0), (0, 0, 0))):
+            raw = io.BytesIO()
+            Image.new(mode, (2, 2), color).save(raw, format="PNG", transparency=trns)
+            raw.seek(0)
+            loaded = Image.open(raw)
+            out = Image.open(io.BytesIO(ocr_engine._image_to_png_bytes(loaded)))
+            self.assertEqual(out.mode, "RGB")
+            self.assertEqual(out.getpixel((0, 0)), (255, 255, 255))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -72,7 +72,7 @@ def is_ollama_available() -> bool:
 
 def _image_to_png_bytes(image: Image.Image) -> bytes:
     """Normalize any PIL image into PNG bytes Ollama can ingest."""
-    if "A" in image.getbands() or image.mode == "PA" or (image.mode == "P" and "transparency" in image.info):
+    if "A" in image.getbands() or image.mode == "PA" or "transparency" in image.info:
         rgba = image.convert("RGBA")
         background = Image.new("RGB", rgba.size, (255, 255, 255))
         background.paste(rgba, mask=rgba.getchannel("A"))
