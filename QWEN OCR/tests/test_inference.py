@@ -65,6 +65,20 @@ class QwenInferenceTests(unittest.TestCase):
             boxes, _ = mod.text_spotting(object(), img)
         self.assertEqual([b.text for b in boxes], ["valid"])
 
+    def test_extract_json_array_skips_prose_array_before_boxes(self):
+        mod = _load_inference()
+        raw = 'Detected items [1]:\n[{"bbox_2d": [1, 2, 10, 20], "text_content": "ok"}]'
+        self.assertEqual(
+            mod._extract_json_array(raw),
+            [{"bbox_2d": [1, 2, 10, 20], "text_content": "ok"}],
+        )
+        fenced = '```json\n[]\n```\n[{"bbox_2d": [1, 2, 10, 20], "text_content": "real"}]'
+        self.assertEqual(
+            mod._extract_json_array(fenced),
+            [{"bbox_2d": [1, 2, 10, 20], "text_content": "real"}],
+        )
+        self.assertEqual(mod._extract_json_array("No detections: []"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -92,20 +92,24 @@ def _extract_json_array(text: str):
     decoder = json.JSONDecoder()
 
     def _scan(candidate: str):
+        fallback = None
         pos = candidate.find("[")
         while pos != -1:
             try:
                 obj, _ = decoder.raw_decode(candidate[pos:])
                 if isinstance(obj, list):
-                    return obj
+                    if any(isinstance(item, dict) for item in obj):
+                        return obj
+                    if fallback is None:
+                        fallback = obj
             except json.JSONDecodeError:
                 pass
             pos = candidate.find("[", pos + 1)
-        return None
+        return fallback
 
     for match in re.finditer(r"```(?:json)?\s*(.*?)```", text, re.DOTALL | re.IGNORECASE):
         found = _scan(match.group(1).strip())
-        if found is not None:
+        if found is not None and any(isinstance(item, dict) for item in found):
             return found
     return _scan(text)
 
