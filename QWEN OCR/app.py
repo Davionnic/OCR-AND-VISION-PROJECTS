@@ -35,7 +35,7 @@ def _to_rgb_white_bg(image: Image.Image) -> Image.Image:
     if (
         "A" in image.getbands()
         or image.mode == "PA"
-        or (image.mode == "P" and "transparency" in image.info)
+        or "transparency" in image.info
     ):
         rgba = image.convert("RGBA")
         bg = Image.new("RGB", rgba.size, (255, 255, 255))

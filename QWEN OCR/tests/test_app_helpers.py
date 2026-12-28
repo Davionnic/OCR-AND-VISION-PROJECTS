@@ -25,6 +25,18 @@ class QwenAppHelperTests(unittest.TestCase):
                 self.assertEqual(out.mode, "RGB")
                 self.assertEqual(out.getpixel((0, 0)), (255, 255, 255))
 
+    def test_trns_transparency_on_l_and_rgb_png_flattens_onto_white(self):
+        import io
+
+        to_rgb = _load_rgb_helper()
+        for mode, color, trns in (("L", 0, 0), ("RGB", (0, 0, 0), (0, 0, 0))):
+            raw = io.BytesIO()
+            Image.new(mode, (2, 2), color).save(raw, format="PNG", transparency=trns)
+            raw.seek(0)
+            out = to_rgb(Image.open(raw))
+            self.assertEqual(out.mode, "RGB")
+            self.assertEqual(out.getpixel((0, 0)), (255, 255, 255))
+
     def test_app_guards_image_open_and_warmup_model_load(self):
         src = APP_PATH.read_text(encoding="utf-8")
         self.assertIn("UnidentifiedImageError", src)
