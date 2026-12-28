@@ -93,6 +93,11 @@ class Config:
             raise ValueError(
                 f"LLAMA_OCR_TEMPERATURE must be a finite number in [0.0, 2.0], got {self.temperature!r}"
             )
+        for attr in ("ollama_host", "model", "system_prompt"):
+            val = getattr(self, attr)
+            if not isinstance(val, str) or not val.strip():
+                raise ValueError(f"{attr} must not be blank")
+            setattr(self, attr, val.strip())
 
 
 # --------------------------------------------------------------------------- #

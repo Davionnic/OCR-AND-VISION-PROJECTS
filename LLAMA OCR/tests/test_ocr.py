@@ -80,6 +80,9 @@ class LlamaOcrTests(unittest.TestCase):
         cfg = ocr.Config(timeout=60, temperature=0.2)
         self.assertEqual(cfg.timeout, 60)
         self.assertEqual(cfg.temperature, 0.2)
+        for field_name in ("ollama_host", "model", "system_prompt"):
+            with self.subTest(field=field_name), self.assertRaisesRegex(ValueError, field_name):
+                ocr.Config(**{field_name: "   "})
 
     def test_env_strips_blank_and_image_to_markdown_guards_payload_shape(self):
         with mock.patch.dict("os.environ", {"OLLAMA_HOST": "   ", "LLAMA_OCR_MODEL": "  m:1  "}, clear=False):
