@@ -53,7 +53,7 @@ class LatexOcrTests(unittest.TestCase):
             self.assertEqual(latex_ocr.Config().backend, "ollama")
 
         cfg = latex_ocr.Config(timeout=5)
-        for body in ([], {"message": "bad"}, {"message": {"content": ["x"]}}):
+        for body in ([], {"message": "bad"}, {"message": {"content": ["x"]}}, {"message": {"content": []}}, {"message": {"content": 0}}):
             resp = mock.Mock(status_code=200)
             resp.raise_for_status.return_value = None
             resp.json.return_value = body
@@ -71,7 +71,7 @@ class LatexOcrTests(unittest.TestCase):
         for bad_timeout in (0, -5, False, True):
             with self.assertRaisesRegex(ValueError, "timeout"):
                 latex_ocr.Config(timeout=bad_timeout)
-        for field_name in ("ollama_host", "ollama_model", "api_base", "api_model"):
+        for field_name in ("backend", "ollama_host", "ollama_model", "api_base", "api_model"):
             with self.assertRaisesRegex(ValueError, field_name):
                 latex_ocr.Config(**{field_name: "   "})
 

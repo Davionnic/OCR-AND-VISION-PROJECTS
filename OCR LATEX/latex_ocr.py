@@ -81,7 +81,7 @@ class Config:
     def __post_init__(self) -> None:
         if isinstance(self.timeout, bool) or not isinstance(self.timeout, int) or self.timeout <= 0:
             raise ValueError(f"timeout must be a positive integer, got {self.timeout!r}")
-        for attr in ("ollama_host", "ollama_model", "api_base", "api_model"):
+        for attr in ("backend", "ollama_host", "ollama_model", "api_base", "api_model"):
             val = getattr(self, attr)
             if not isinstance(val, str) or not val.strip():
                 raise ValueError(f"{attr} must not be blank")
@@ -179,10 +179,10 @@ def _ocr_with_ollama(image_b64: str, cfg: Config) -> str:
         message = {}
     elif not isinstance(message, dict):
         raise RuntimeError("Ollama returned an unexpected message payload.")
-    content = message.get("content") or ""
-    if not isinstance(content, str):
+    raw_content = message.get("content")
+    if raw_content is not None and not isinstance(raw_content, str):
         raise RuntimeError("Ollama returned an unexpected message content payload.")
-    return content
+    return raw_content or ""
 
 
 def _ocr_with_openai(image_b64: str, mime: str, cfg: Config) -> str:
