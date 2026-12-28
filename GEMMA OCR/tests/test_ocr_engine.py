@@ -29,6 +29,20 @@ class GemmaOcrEngineTests(unittest.TestCase):
             with mock.patch.object(ocr_engine.ollama, "list", return_value=payload):
                 self.assertEqual(ocr_engine.list_local_models(), [])
 
+    def test_list_local_models_falls_back_when_model_key_is_blank_or_invalid(self):
+        payload = {
+            "models": [
+                {"model": "   ", "name": "gemma3:4b"},
+                {"model": 123, "name": " llama3.2-vision "},
+                {"model": "qwen2.5vl:7b"},
+            ]
+        }
+        with mock.patch.object(ocr_engine.ollama, "list", return_value=payload):
+            self.assertEqual(
+                ocr_engine.list_local_models(),
+                ["gemma3:4b", "llama3.2-vision", "qwen2.5vl:7b"],
+            )
+
     def test_extract_text_raises_runtime_error_on_malformed_payload(self):
         img = Image.new("RGB", (2, 2), (255, 255, 255))
         for payload in ({"message": "bad"}, [], {"message": {"content": ["not-a-str"]}}):

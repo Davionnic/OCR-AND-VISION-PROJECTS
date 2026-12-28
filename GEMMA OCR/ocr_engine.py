@@ -55,9 +55,11 @@ def list_local_models() -> list[str]:
     for item in raw_models:
         if not hasattr(item, "get"):
             continue
-        name = item.get("model") or item.get("name")
-        if isinstance(name, str) and name.strip():
-            models.append(name.strip())
+        for key in ("model", "name"):
+            val = item.get(key)
+            if isinstance(val, str) and val.strip():
+                models.append(val.strip())
+                break
     return models
 
 
