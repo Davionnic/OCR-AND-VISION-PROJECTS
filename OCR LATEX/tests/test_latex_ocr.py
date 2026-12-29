@@ -18,6 +18,10 @@ class LatexOcrTests(unittest.TestCase):
         self.assertEqual(latex_ocr.clean_latex("$$a$$ + $$b$$"), "$$a$$ + $$b$$")
         two_blocks = "```latex\na=1\n```\nand\n```latex\nb=2\n```"
         self.assertEqual(latex_ocr.clean_latex(two_blocks), two_blocks)
+        self.assertEqual(latex_ocr.clean_latex("```E = mc^2```"), "E = mc^2")
+        self.assertEqual(latex_ocr.clean_latex("```sin(x)```"), "sin(x)")
+        self.assertEqual(latex_ocr.clean_latex("```tex-math\nx^2\n```"), "x^2")
+        self.assertEqual(latex_ocr.clean_latex("```latex \nx^2\n```"), "x^2")
 
     def test_image_to_latex_normalizes_backend_name(self):
         cfg = latex_ocr.Config(backend="  OLLAMA  ")

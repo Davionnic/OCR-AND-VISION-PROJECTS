@@ -116,7 +116,11 @@ def clean_latex(text: str) -> str:
     text = text.strip()
 
     # Remove a single outer ```latex ... ``` or ``` ... ``` fence only.
-    fence = re.match(r"^```[a-zA-Z]*\n?(.*?)\n?```$", text, flags=re.DOTALL)
+    fence = re.match(
+        r"^```(?:[a-zA-Z0-9_-]+[ \t]*\r?\n|\r?\n)?(.*?)\r?\n?```$",
+        text,
+        flags=re.DOTALL,
+    )
     if fence and "```" not in fence.group(1):
         text = fence.group(1).strip()
 
