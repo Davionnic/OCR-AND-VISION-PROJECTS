@@ -79,6 +79,15 @@ class GemmaOcrEngineTests(unittest.TestCase):
             self.assertEqual(out.mode, "RGB")
             self.assertEqual(out.getpixel((0, 0)), (255, 255, 255))
 
+    def test_exif_rotated_jpeg_is_transposed_before_png_export(self):
+        exif = Image.Exif()
+        exif[274] = 6  # Rotate 90 degrees CW
+        raw = io.BytesIO()
+        Image.new("RGB", (4, 2), (255, 0, 0)).save(raw, format="JPEG", exif=exif)
+        raw.seek(0)
+        out = Image.open(io.BytesIO(ocr_engine._image_to_png_bytes(Image.open(raw))))
+        self.assertEqual(out.size, (2, 4))
+
 
 if __name__ == "__main__":
     unittest.main()

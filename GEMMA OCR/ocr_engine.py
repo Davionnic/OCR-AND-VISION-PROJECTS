@@ -11,7 +11,7 @@ import io
 from dataclasses import dataclass
 
 import ollama
-from PIL import Image
+from PIL import Image, ImageOps
 
 DEFAULT_MODEL = "gemma3:4b"
 
@@ -74,6 +74,7 @@ def is_ollama_available() -> bool:
 
 def _image_to_png_bytes(image: Image.Image) -> bytes:
     """Normalize any PIL image into PNG bytes Ollama can ingest."""
+    image = ImageOps.exif_transpose(image)
     if "A" in image.getbands() or image.mode == "PA" or "transparency" in image.info:
         rgba = image.convert("RGBA")
         background = Image.new("RGB", rgba.size, (255, 255, 255))
