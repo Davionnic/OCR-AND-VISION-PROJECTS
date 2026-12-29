@@ -35,7 +35,12 @@ def draw_boxes(
     show_index: bool = True,
 ) -> Image.Image:
     """Return a copy of ``image`` with bounding boxes (and optional labels)."""
-    canvas = image.convert("RGB").copy()
+    if "A" in image.getbands() or image.mode == "PA" or "transparency" in image.info:
+        rgba = image.convert("RGBA")
+        canvas = Image.new("RGB", rgba.size, (255, 255, 255))
+        canvas.paste(rgba, mask=rgba.getchannel("A"))
+    else:
+        canvas = image.convert("RGB").copy()
     draw = ImageDraw.Draw(canvas)
 
     line_width = max(2, round(min(canvas.size) / 400))
@@ -44,6 +49,8 @@ def draw_boxes(
     for i, box in enumerate(boxes):
         color = _PALETTE[i % len(_PALETTE)]
         x1, y1, x2, y2 = box.bbox
+        x1, x2 = sorted((x1, x2))
+        y1, y2 = sorted((y1, y2))
         draw.rectangle([x1, y1, x2, y2], outline=color, width=line_width)
 
         label = None
