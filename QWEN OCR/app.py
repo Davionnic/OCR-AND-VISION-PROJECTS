@@ -11,7 +11,7 @@ import io
 import time
 
 import streamlit as st
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 import config
 from drawing import draw_boxes
@@ -32,6 +32,7 @@ def _get_model():
 
 
 def _to_rgb_white_bg(image: Image.Image) -> Image.Image:
+    image = ImageOps.exif_transpose(image)
     if (
         "A" in image.getbands()
         or image.mode == "PA"

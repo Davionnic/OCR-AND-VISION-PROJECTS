@@ -2,7 +2,7 @@ import ast
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 APP_PATH = Path(__file__).resolve().parent.parent / "app.py"
 
@@ -11,7 +11,7 @@ def _load_rgb_helper():
     tree = ast.parse(APP_PATH.read_text(encoding="utf-8"), filename=str(APP_PATH))
     fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_to_rgb_white_bg")
     mod = ast.Module(body=[fn], type_ignores=[])
-    ns = {"Image": Image}
+    ns = {"Image": Image, "ImageOps": ImageOps}
     exec(compile(mod, str(APP_PATH), "exec"), ns)
     return ns["_to_rgb_white_bg"]
 
@@ -36,6 +36,20 @@ class QwenAppHelperTests(unittest.TestCase):
             out = to_rgb(Image.open(raw))
             self.assertEqual(out.mode, "RGB")
             self.assertEqual(out.getpixel((0, 0)), (255, 255, 255))
+
+    def test_exif_orientation_is_transposed_before_rgb_conversion(self):
+        import io
+
+        to_rgb = _load_rgb_helper()
+        img = Image.new("RGB", (4, 2), (10, 20, 30))
+        exif = img.getexif()
+        exif[274] = 6  # Rotate 90 CW
+        raw = io.BytesIO()
+        img.save(raw, format="JPEG", exif=exif)
+        raw.seek(0)
+        out = to_rgb(Image.open(raw))
+        self.assertEqual(out.mode, "RGB")
+        self.assertEqual(out.size, (2, 4))
 
     def test_app_guards_image_open_and_warmup_model_load(self):
         src = APP_PATH.read_text(encoding="utf-8")
