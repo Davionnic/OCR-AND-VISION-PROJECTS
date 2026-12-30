@@ -197,9 +197,10 @@ def image_to_markdown(
         message = {}
     elif not isinstance(message, dict):
         raise RuntimeError("Ollama returned an unexpected message payload.")
-    content = message.get("content") or ""
-    if not isinstance(content, str):
+    raw_content = message.get("content")
+    if raw_content is not None and not isinstance(raw_content, str):
         raise RuntimeError("Ollama returned an unexpected message content payload.")
+    content = raw_content or ""
     return clean_markdown(content)
 
 

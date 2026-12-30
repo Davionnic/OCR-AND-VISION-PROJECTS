@@ -90,7 +90,15 @@ class LlamaOcrTests(unittest.TestCase):
         self.assertEqual(cfg.ollama_host, "http://localhost:11434")
         self.assertEqual(cfg.model, "m:1")
 
-        for body in ([], {"message": "bad"}, {"message": {"content": 123}}):
+        for body in (
+            [],
+            {"message": "bad"},
+            {"message": {"content": 123}},
+            {"message": {"content": []}},
+            {"message": {"content": {}}},
+            {"message": {"content": 0}},
+            {"message": {"content": False}},
+        ):
             resp = mock.Mock(status_code=200)
             resp.raise_for_status.return_value = None
             resp.json.return_value = body
