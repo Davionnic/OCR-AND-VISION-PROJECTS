@@ -115,5 +115,20 @@ class LatexOcrTests(unittest.TestCase):
         ):
             latex_ocr._ocr_with_openai("img", "image/png", cfg)
 
+    def test_cli_catches_invalid_env_and_image_to_latex_revalidates_cfg(self):
+        import cli
+
+        with mock.patch.dict("os.environ", {"LATEX_OCR_TIMEOUT": "0"}, clear=False):
+            self.assertEqual(cli.main(["eq.png"]), 1)
+
+        cfg = latex_ocr.Config()
+        cfg.ollama_host = "   "
+        with mock.patch.object(latex_ocr, "_read_image_b64") as read_mock:
+            with self.assertRaisesRegex(ValueError, "ollama_host"):
+                latex_ocr.image_to_latex("eq.png", cfg)
+            read_mock.assert_not_called()
+
+        self.assertEqual(cli.main(["eq.png", "--host", "   "]), 1)
+
 if __name__ == "__main__":
     unittest.main()

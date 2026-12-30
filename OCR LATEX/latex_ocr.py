@@ -255,6 +255,7 @@ def image_to_latex(image_path: str | Path, cfg: Config | None = None) -> str:
         Cleaned LaTeX code as a string.
     """
     cfg = cfg or Config()
+    cfg.__post_init__()
     image_b64 = _read_image_b64(image_path)
 
     backend = cfg.backend.strip().lower()

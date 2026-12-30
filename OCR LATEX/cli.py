@@ -31,18 +31,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    cfg = Config()
-    if args.backend:
-        cfg.backend = args.backend
-    if args.host:
-        cfg.ollama_host = args.host
-    if args.model:
-        if cfg.backend.strip().lower() == "ollama":
-            cfg.ollama_model = args.model
-        else:
-            cfg.api_model = args.model
-
     try:
+        cfg = Config()
+        if args.backend:
+            cfg.backend = args.backend
+        if args.host:
+            cfg.ollama_host = args.host
+        if args.model:
+            if cfg.backend.strip().lower() == "ollama":
+                cfg.ollama_model = args.model
+            else:
+                cfg.api_model = args.model
         latex = image_to_latex(args.image, cfg)
     except (RuntimeError, FileNotFoundError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
