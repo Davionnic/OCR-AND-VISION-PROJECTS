@@ -24,6 +24,7 @@ modes of operation:
 | `model_loader.py` | Loads & caches the Qwen2.5-VL model + processor. |
 | `inference.py` | Full-page OCR and text-spotting (with bbox rescaling). |
 | `drawing.py` | Draws bounding boxes / labels onto the image. |
+| `region_export.py` | Exports PNG crops and a JSON coordinate manifest. |
 
 Qwen2.5-VL returns bounding boxes in the coordinate space of the image *after*
 the processor's smart-resize. `inference.py` rescales those coordinates back to
@@ -65,6 +66,28 @@ Then:
 2. Upload an image.
 3. Pick a mode (**Full Page OCR** or **Text Spotting**).
 4. Click **Run OCR**.
+
+### Reuse results and export regions
+
+The current result stays available when downloading or toggling box labels,
+without rerunning the model. Choosing a different image or OCR mode clears
+the previous result. Click **Run OCR** again to refresh it explicitly.
+
+With **Text Spotting**, download the annotated PNG as before, or use
+**Download region crops + JSON (ZIP)**. The archive contains:
+
+- `manifest.json`: UTF-8 recognized text, source-image dimensions, a one-based
+  region index, and pixel coordinates for each crop.
+- `regions/region_0001.png`, etc.: lossless, unannotated text region crops
+  in matching table order.
+
+Coordinates are `[x1, y1, x2, y2]` in the EXIF-corrected source image shown in
+the app (white background for transparent input), with right/bottom exclusive
+bounds. The manifest is suitable for indexing or downstream dataset work,
+without having to recover coordinates from the annotated screenshot.
+
+Offline export/rerun tests use synthetic images and a model double:
+`python -m unittest discover -s tests`. No weights are downloaded by these tests.
 
 ## Configuration
 

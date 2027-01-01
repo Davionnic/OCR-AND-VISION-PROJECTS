@@ -7,6 +7,7 @@ Two modes:
 
 from __future__ import annotations
 
+import hashlib
 import io
 import time
 
@@ -15,6 +16,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 import config
 from drawing import draw_boxes
+from region_export import export_regions
 
 st.set_page_config(
     page_title="Qwen 2.5 VL OCR",
@@ -83,14 +85,25 @@ def sidebar() -> dict:
         return opts
 
 
-def run_full_page_ocr(loaded, image: Image.Image) -> None:
-    from inference import full_page_ocr
+def perform_ocr(loaded, image: Image.Image, mode: str) -> dict:
+    """Compute one result; rendering and download reruns do not invoke the model."""
+    from inference import full_page_ocr, text_spotting
 
     start = time.time()
-    with st.spinner("Reading text from the image…"):
-        text = full_page_ocr(loaded, image)
-    elapsed = time.time() - start
+    if mode == "Full Page OCR":
+        with st.spinner("Reading text from the image…"):
+            result = {"text": full_page_ocr(loaded, image)}
+    else:
+        with st.spinner("Detecting and locating text…"):
+            boxes, raw = text_spotting(loaded, image)
+            result = {"boxes": boxes, "raw": raw}
+    result["elapsed"] = time.time() - start
+    return result
 
+
+def render_full_page_ocr(result: dict) -> None:
+    text = result["text"]
+    elapsed = result["elapsed"]
     st.success(f"Done in {elapsed:.1f}s")
     st.subheader("Extracted text")
     st.text_area("Result", value=text, height=400, label_visibility="collapsed")
@@ -104,13 +117,10 @@ def run_full_page_ocr(loaded, image: Image.Image) -> None:
         st.markdown(text)
 
 
-def run_text_spotting(loaded, image: Image.Image, opts: dict) -> None:
-    from inference import text_spotting
-
-    start = time.time()
-    with st.spinner("Detecting and locating text…"):
-        boxes, raw = text_spotting(loaded, image)
-    elapsed = time.time() - start
+def render_text_spotting(image: Image.Image, opts: dict, result: dict) -> None:
+    boxes = result["boxes"]
+    raw = result["raw"]
+    elapsed = result["elapsed"]
 
     if not boxes:
         st.warning("No text boxes could be parsed from the model output.")
@@ -132,6 +142,13 @@ def run_text_spotting(loaded, image: Image.Image, opts: dict) -> None:
         data=_image_to_png_bytes(annotated),
         file_name="text_spotting.png",
         mime="image/png",
+    )
+
+    st.download_button(
+        "Download region crops + JSON (ZIP)",
+        data=export_regions(image, boxes),
+        file_name="text_regions.zip",
+        mime="application/zip",
     )
 
     st.subheader("Detected text regions")
@@ -168,8 +185,15 @@ def main() -> None:
     )
 
     if uploaded is None:
+        st.session_state.pop("ocr_result", None)
         st.info("Upload an image to get started, or warm up the model from the sidebar.")
         return
+
+    # Invalidate stale results before decoding a different upload or mode.
+    key = (hashlib.sha256(uploaded.getvalue()).hexdigest(), opts["mode"])
+    cached = st.session_state.get("ocr_result")
+    if cached is not None and cached["key"] != key:
+        st.session_state.pop("ocr_result", None)
 
     try:
         image = _to_rgb_white_bg(Image.open(uploaded))
@@ -185,16 +209,27 @@ def main() -> None:
     with right:
         st.subheader("Results")
         if st.button("Run OCR", type="primary", use_container_width=True):
+            st.session_state.pop("ocr_result", None)
             try:
                 loaded = _get_model()
             except Exception as exc:  # surface load errors nicely
                 st.error(f"Failed to load the model: {exc}")
                 return
 
+            try:
+                result = perform_ocr(loaded, image, opts["mode"])
+                st.session_state["ocr_result"] = {"key": key, "result": result}
+            except Exception as exc:
+                st.error(f"OCR failed: {exc}")
+                return
+
+        cached = st.session_state.get("ocr_result")
+        if cached is not None:
+            result = cached["result"]
             if opts["mode"] == "Full Page OCR":
-                run_full_page_ocr(loaded, image)
+                render_full_page_ocr(result)
             else:
-                run_text_spotting(loaded, image, opts)
+                render_text_spotting(image, opts, result)
         else:
             st.info("Click **Run OCR** to process the image.")
 
