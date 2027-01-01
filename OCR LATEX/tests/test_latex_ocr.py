@@ -115,6 +115,80 @@ class LatexOcrTests(unittest.TestCase):
         ):
             latex_ocr._ocr_with_openai("img", "image/png", cfg)
 
+    def test_groq_cloud_cli_writes_clean_tex_through_openai_sdk(self):
+        import base64
+        import importlib
+        import json
+        import tempfile
+
+        from openai import OpenAI, __version__
+        from PIL import Image, ImageDraw
+
+        import cli
+
+        # SDK v3 uses httpx2; earlier supported SDK versions use httpx.
+        transport_module = "httpx2" if int(__version__.split(".")[0]) >= 3 else "httpx"
+        httpx = importlib.import_module(transport_module)
+
+        requests_seen = []
+
+        def handle(request):
+            requests_seen.append(request)
+            body = json.loads(request.content)
+            self.assertEqual(request.method, "POST")
+            self.assertEqual(
+                str(request.url), "https://api.groq.com/openai/v1/chat/completions"
+            )
+            self.assertEqual(request.headers["authorization"], "Bearer test-key")
+            self.assertEqual(body["model"], "qwen/qwen3.8-27b")
+            content = body["messages"][0]["content"]
+            self.assertEqual(content[0]["type"], "text")
+            self.assertEqual(content[0]["text"], latex_ocr.PROMPT)
+            self.assertEqual(content[1]["type"], "image_url")
+            self.assertEqual(
+                content[1]["image_url"]["url"],
+                "data:image/png;base64," + encoded,
+            )
+            return httpx.Response(
+                200,
+                json={
+                    "id": "offline",
+                    "object": "chat.completion",
+                    "created": 0,
+                    "model": body["model"],
+                    "choices": [{
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": "$x^2$"},
+                    }],
+                },
+            )
+
+        env = {
+            "LATEX_OCR_BACKEND": "openai",
+            "OPENAI_BASE_URL": "https://api.groq.com/openai/v1",
+            "OPENAI_MODEL": "qwen/qwen3.8-27b",
+            "OPENAI_API_KEY": "test-key",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "equation.png"
+            output = Path(directory) / "equation.tex"
+            sample = Image.new("RGB", (100, 40), "white")
+            ImageDraw.Draw(sample).text((4, 4), "x^2", fill="black")
+            sample.save(image)
+            encoded = base64.b64encode(image.read_bytes()).decode("ascii")
+            with (
+                httpx.Client(transport=httpx.MockTransport(handle)) as http_client,
+                mock.patch.dict("os.environ", env, clear=True),
+                mock.patch(
+                    "openai.OpenAI",
+                    side_effect=lambda **kw: OpenAI(http_client=http_client, **kw),
+                ),
+            ):
+                self.assertEqual(cli.main([str(image), "-o", str(output)]), 0)
+            self.assertEqual(output.read_text(encoding="utf-8"), "x^2\n")
+        self.assertEqual(len(requests_seen), 1)
+
     def test_cli_catches_invalid_env_and_image_to_latex_revalidates_cfg(self):
         import cli
 

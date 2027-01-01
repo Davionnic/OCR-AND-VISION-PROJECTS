@@ -1,4 +1,4 @@
-"""Streamlit web UI for LaTeX OCR with Llama 3.2 Vision.
+"""Streamlit web UI for LaTeX OCR.
 
 Run with:
     streamlit run app.py
@@ -13,9 +13,9 @@ import streamlit as st
 
 from latex_ocr import Config, image_to_latex
 
-st.set_page_config(page_title="LaTeX OCR with Llama", page_icon="∑", layout="wide")
+st.set_page_config(page_title="LaTeX OCR", page_icon="∑", layout="wide")
 
-st.title("∑  LaTeX OCR with Llama 3.2 Vision")
+st.title("∑  LaTeX OCR")
 st.caption("Upload a picture of an equation and get clean LaTeX code back.")
 
 # --------------------------------------------------------------------------- #
@@ -83,7 +83,7 @@ if uploaded is not None:
 
         with col_out:
             st.subheader("Output")
-            with st.spinner("Asking Llama to read the equation..."):
+            with st.spinner("Reading the equation with the selected model..."):
                 try:
                     Path(tmp_path).write_bytes(uploaded.getvalue())
                     latex = image_to_latex(tmp_path, cfg)

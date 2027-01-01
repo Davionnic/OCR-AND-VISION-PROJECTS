@@ -1,11 +1,11 @@
-"""LaTeX OCR with Llama 3.2 Vision.
+"""LaTeX OCR with local and cloud vision models.
 
 Convert an image of a mathematical equation into LaTeX code using a
-vision-capable Llama model.
+vision-capable model.
 
 Two backends are supported:
 
-1. ``ollama``  -> runs Llama 3.2 Vision locally through Ollama (default, free).
+1. ``ollama``  -> runs Qwen2.5-VL locally through Ollama (default, free).
 2. ``openai``  -> any OpenAI-compatible vision API (Groq, Together, OpenRouter,
                   OpenAI, ...). Handy if your machine cannot run the model.
 

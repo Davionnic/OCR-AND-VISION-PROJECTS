@@ -1,7 +1,7 @@
-# LaTeX OCR with Llama 3.2 Vision
+# LaTeX OCR with local and cloud vision models
 
 Convert images of mathematical equations into ready-to-use **LaTeX code** using
-a vision-capable Llama model. Snap a photo of a formula (or screenshot one from
+a vision-capable model. Snap a photo of a formula (or screenshot one from
 a PDF) and get back code like:
 
 ```latex
@@ -60,15 +60,22 @@ pip install -r requirements.txt
 
 ### Option B — Cloud API (no local GPU needed)
 
-Copy `.env.example` to `.env` and fill in your provider. Example for Groq
-(fast and has a free tier):
+Copy `.env.example` to `.env` and fill in your provider. For Groq, use
+[Qwen 3.8 27B](https://console.groq.com/docs/model/qwen/qwen3.8-27b), a
+vision-capable model documented for OCR:
 
 ```env
 LATEX_OCR_BACKEND=openai
 OPENAI_BASE_URL=https://api.groq.com/openai/v1
-OPENAI_MODEL=llama-3.2-90b-vision-preview
+OPENAI_MODEL=qwen/qwen3.8-27b
 OPENAI_API_KEY=your_key_here
 ```
+
+Groq retired the older Llama 3.2 Vision preview models; see its
+[deprecation list](https://console.groq.com/docs/deprecations) and
+[vision API guide](https://console.groq.com/docs/vision) for current availability.
+Use your own API key and a model enabled for your account. This backend sends
+source images to the provider; use the local backend for private documents.
 
 ## 3. Make a test image (optional)
 
@@ -101,20 +108,31 @@ python cli.py examples/quadratic.png
 Useful flags:
 
 ```bash
-python cli.py photo.jpg --backend ollama --model llama3.2-vision
-python cli.py photo.jpg --backend openai --model gpt-4o-mini -o equation.tex
+python cli.py photo.jpg --backend ollama --model qwen2.5vl:3b
+python cli.py photo.jpg --backend openai -o equation.tex
 ```
+
+The cloud command uses the configured `OPENAI_BASE_URL` and `OPENAI_MODEL`;
+keep both pointed at the same provider. Pass `--model` only to override the
+configured model.
 
 ### As a library
 
 ```python
 from latex_ocr import image_to_latex, Config
 
-cfg = Config(backend="ollama", ollama_model="llama3.2-vision")
+cfg = Config(backend="ollama", ollama_model="qwen2.5vl:3b")
 print(image_to_latex("examples/euler.png", cfg))
 ```
 
 ---
+
+## Offline verification
+
+Run `python -m unittest discover -s tests` inside this folder. The cloud CLI
+contract test sends a synthetic image through the actual OpenAI SDK to a mocked
+HTTP transport and verifies the request and .tex output without an API key or
+credit usage. It does not measure live OCR accuracy.
 
 ## How it works
 

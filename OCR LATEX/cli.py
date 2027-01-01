@@ -16,7 +16,7 @@ from latex_ocr import Config, image_to_latex
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Convert an equation image to LaTeX code using Llama 3.2 Vision."
+        description="Convert an equation image to LaTeX code using a local or cloud vision model."
     )
     parser.add_argument("image", help="Path to the equation image (png/jpg/...).")
     parser.add_argument(
