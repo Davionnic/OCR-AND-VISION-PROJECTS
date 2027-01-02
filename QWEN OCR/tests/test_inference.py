@@ -78,6 +78,8 @@ class QwenInferenceTests(unittest.TestCase):
             [{"bbox_2d": [1, 2, 10, 20], "text_content": "real"}],
         )
         self.assertEqual(mod._extract_json_array("No detections: []"), [])
+        prose_then_empty_fence = 'Detected items [1]:\n```json\n[]\n```'
+        self.assertEqual(mod._extract_json_array(prose_then_empty_fence), [])
 
 
 if __name__ == "__main__":

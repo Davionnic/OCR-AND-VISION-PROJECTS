@@ -107,11 +107,18 @@ def _extract_json_array(text: str):
             pos = candidate.find("[", pos + 1)
         return fallback
 
+    fenced_fallback = None
     for match in re.finditer(r"```(?:json)?\s*(.*?)```", text, re.DOTALL | re.IGNORECASE):
         found = _scan(match.group(1).strip())
-        if found is not None and any(isinstance(item, dict) for item in found):
-            return found
-    return _scan(text)
+        if found is not None:
+            if any(isinstance(item, dict) for item in found):
+                return found
+            if fenced_fallback is None:
+                fenced_fallback = found
+    full_found = _scan(text)
+    if full_found is not None and any(isinstance(item, dict) for item in full_found):
+        return full_found
+    return fenced_fallback if fenced_fallback is not None else full_found
 
 
 def text_spotting(
