@@ -97,9 +97,11 @@ def extract_text(
     Raises:
         RuntimeError: if the Ollama call fails (server down, model missing, ...).
     """
-    model = (model or "").strip()
-    if not model:
+    if not isinstance(model, str) or not model.strip():
         raise ValueError("Model name must not be blank.")
+    model = model.strip()
+    if prompt is not None and not isinstance(prompt, str):
+        raise ValueError("Prompt must be a string.")
     effective_prompt = (prompt or "").strip() or STRUCTURED_PROMPT
     png_bytes = _image_to_png_bytes(image)
     encoded = base64.b64encode(png_bytes).decode("utf-8")

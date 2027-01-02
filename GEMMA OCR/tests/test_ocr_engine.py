@@ -88,6 +88,135 @@ class GemmaOcrEngineTests(unittest.TestCase):
         out = Image.open(io.BytesIO(ocr_engine._image_to_png_bytes(Image.open(raw))))
         self.assertEqual(out.size, (2, 4))
 
+    def test_extract_text_rejects_non_string_model_and_prompt(self):
+        img = Image.new("RGB", (2, 2), (255, 255, 255))
+        with self.assertRaises(ValueError):
+            ocr_engine.extract_text(img, model=123)
+        with self.assertRaises(ValueError):
+            ocr_engine.extract_text(img, prompt=123)
+
+    def test_app_clears_stale_result_on_upload_change_or_removal(self):
+        import importlib.util
+        import types
+
+        def _png_bytes(color):
+            buf = io.BytesIO()
+            Image.new("RGB", (2, 2), color).save(buf, format="PNG")
+            return buf.getvalue()
+
+        class _Upload(io.BytesIO):
+            def __init__(self, name, data):
+                super().__init__(data)
+                self.name = name
+
+            def getvalue(self):
+                return super().getvalue()
+
+        class _Ctx:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def header(self, *a, **k):
+                return None
+
+            def success(self, *a, **k):
+                return None
+
+            def error(self, *a, **k):
+                return None
+
+            def markdown(self, *a, **k):
+                return None
+
+            def selectbox(self, *a, **k):
+                return "gemma3:4b"
+
+            def text_area(self, *a, **k):
+                return k.get("value", "")
+
+            def divider(self, *a, **k):
+                return None
+
+            def caption(self, *a, **k):
+                return None
+
+        class _State(dict):
+            def __getattr__(self, k):
+                return self[k]
+
+            def __setattr__(self, k, v):
+                self[k] = v
+
+        state = _State()
+        downloads = []
+        warnings = []
+        st = types.ModuleType("streamlit")
+        st.session_state = state
+        st.set_page_config = lambda *a, **k: None
+        st.title = lambda *a, **k: None
+        st.caption = lambda *a, **k: None
+        st.header = lambda *a, **k: None
+        st.subheader = lambda *a, **k: None
+        st.image = lambda *a, **k: None
+        st.markdown = lambda *a, **k: None
+        st.code = lambda *a, **k: None
+        st.info = lambda *a, **k: None
+        st.error = lambda *a, **k: None
+        st.warning = lambda msg: warnings.append(msg)
+        st.rerun = lambda: None
+        st.download_button = lambda *a, **k: downloads.append(k.get("file_name"))
+        st.divider = lambda *a, **k: None
+        st.text_input = lambda *a, **k: k.get("value", "")
+        st.text_area = lambda *a, **k: k.get("value", "")
+        st.selectbox = lambda *a, **k: "gemma3:4b"
+        st.columns = lambda spec, **k: [_Ctx() for _ in (range(spec) if isinstance(spec, int) else spec)]
+        st.tabs = lambda labels: [_Ctx() for _ in labels]
+        st.sidebar = _Ctx()
+        st.spinner = lambda *a, **k: _Ctx()
+        st.button = lambda label, *a, **k: "Extract" in label
+        img_a = _Upload("doc1.png", _png_bytes((255, 0, 0)))
+        img_b = _Upload("doc2.png", _png_bytes((0, 0, 255)))
+        st.file_uploader = lambda *a, **k: img_a
+
+        fake_engine = types.SimpleNamespace(
+            DEFAULT_MODEL="gemma3:4b",
+            STRUCTURED_PROMPT="p",
+            is_ollama_available=lambda: True,
+            list_local_models=lambda: ["gemma3:4b"],
+            extract_text=lambda *a, **k: types.SimpleNamespace(text="text-from-doc1"),
+        )
+        app_path = Path(__file__).resolve().parent.parent / "app.py"
+        with mock.patch.dict(sys.modules, {"streamlit": st, "ocr_engine": fake_engine}):
+            spec = importlib.util.spec_from_file_location("gemma_app_test", app_path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            mod.main()
+            self.assertEqual(state["result"], "text-from-doc1")
+            self.assertEqual(downloads, ["doc1.md"])
+
+            # Switching to a new image without clicking run clears stale result
+            downloads.clear()
+            st.button = lambda *a, **k: False
+            st.file_uploader = lambda *a, **k: img_b
+            mod.main()
+            self.assertIsNone(state["result"])
+            self.assertEqual(downloads, [])
+
+            # Returning empty string shows warning
+            st.button = lambda label, *a, **k: "Extract" in label
+            fake_engine.extract_text = lambda *a, **k: types.SimpleNamespace(text="")
+            mod.main()
+            self.assertTrue(warnings)
+
+            # Removing upload clears result
+            st.button = lambda *a, **k: False
+            st.file_uploader = lambda *a, **k: None
+            mod.main()
+            self.assertIsNone(state["result"])
+
 
 if __name__ == "__main__":
     unittest.main()

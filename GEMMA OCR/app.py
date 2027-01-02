@@ -34,6 +34,7 @@ def render_header() -> None:
         if st.button("🧹 Clear", use_container_width=True):
             st.session_state.result = None
             st.session_state.result_name = None
+            st.session_state.result_key = None
             st.rerun()
     st.divider()
 
@@ -97,12 +98,23 @@ def main() -> None:
 
         image: Image.Image | None = None
         if uploaded is not None:
+            import hashlib
+
+            upload_key = hashlib.sha256(uploaded.getvalue()).hexdigest()
+            if st.session_state.get("result_key") != upload_key:
+                st.session_state.result = None
+                st.session_state.result_name = None
+                st.session_state.result_key = upload_key
             try:
                 image = Image.open(uploaded)
                 st.image(image, caption=uploaded.name, use_container_width=True)
             except (UnidentifiedImageError, OSError, ValueError) as exc:
                 st.error(f"Could not read the uploaded image: {exc}")
                 image = None
+        else:
+            st.session_state.result = None
+            st.session_state.result_name = None
+            st.session_state.result_key = None
 
         run = st.button(
             "✨ Extract text",
@@ -124,7 +136,9 @@ def main() -> None:
     with result_col:
         st.subheader("2 · Structured result")
         result_text = st.session_state.get("result")
-        if result_text:
+        if result_text is not None and not result_text:
+            st.warning("No text was returned for this image.")
+        elif result_text:
             tab_render, tab_raw = st.tabs(["📄 Rendered", "✏️ Markdown"])
             with tab_render:
                 st.markdown(result_text)
