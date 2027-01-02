@@ -145,9 +145,11 @@ def image_to_markdown(
         The transcribed content as a Markdown string.
     """
     cfg = cfg or Config()
+    cfg.__post_init__()
+    if prompt is not None and not isinstance(prompt, str):
+        raise ValueError("prompt must be a string or None")
+    user_text = (prompt or "").strip() or "Convert this page to Markdown."
     image_b64 = _encode_image(image_path)
-
-    user_text = prompt or "Convert this page to Markdown."
 
     payload = {
         "model": cfg.model,

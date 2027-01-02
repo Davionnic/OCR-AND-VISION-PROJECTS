@@ -27,13 +27,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    cfg = Config()
-    if args.model:
-        cfg.model = args.model
-    if args.host:
-        cfg.ollama_host = args.host
-
     try:
+        cfg = Config()
+        if args.model:
+            cfg.model = args.model
+        if args.host:
+            cfg.ollama_host = args.host
         markdown = image_to_markdown(args.image, cfg, prompt=args.prompt)
     except Exception as exc:  # noqa: BLE001 - friendly CLI errors
         print(f"Error: {exc}", file=sys.stderr)

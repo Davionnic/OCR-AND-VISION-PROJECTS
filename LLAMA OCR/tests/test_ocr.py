@@ -116,6 +116,31 @@ class LlamaOcrTests(unittest.TestCase):
         self.assertEqual(cfg.timeout, 15)
         self.assertEqual(cfg.temperature, 1.5)
 
+    def test_cli_catches_invalid_env_and_image_to_markdown_revalidates_cfg_and_prompt(self):
+        import cli
+
+        with mock.patch.dict("os.environ", {"LLAMA_OCR_TIMEOUT": "0"}, clear=False):
+            self.assertEqual(cli.main(["doc.png"]), 1)
+        self.assertEqual(cli.main(["doc.png", "--host", "   "]), 1)
+
+        cfg = ocr.Config()
+        cfg.ollama_host = "   "
+        with mock.patch.object(ocr, "_encode_image") as enc_mock:
+            with self.assertRaisesRegex(ValueError, "ollama_host"):
+                ocr.image_to_markdown("doc.png", cfg)
+            enc_mock.assert_not_called()
+
+        resp = mock.Mock(status_code=200)
+        resp.raise_for_status.return_value = None
+        resp.json.return_value = {"message": {"content": "ok"}}
+        with (
+            mock.patch.object(ocr, "_encode_image", return_value="img"),
+            mock.patch.object(ocr.requests, "post", return_value=resp) as post_mock,
+        ):
+            ocr.image_to_markdown("doc.png", ocr.Config(), prompt="   ")
+        sent = post_mock.call_args.kwargs["json"]["messages"][1]["content"]
+        self.assertEqual(sent, "Convert this page to Markdown.")
+
 
 if __name__ == "__main__":
     unittest.main()
